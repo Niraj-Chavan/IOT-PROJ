@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveSafe — Driver Drowsiness Detection</title>
+    <meta name="description" content="Real-time AI-powered driver drowsiness detection system. Stay alert, stay alive.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f2e;
+            --bg-card-hover: #222838;
+            --bg-glass: rgba(26, 31, 46, 0.7);
+            --border-color: rgba(255, 255, 255, 0.06);
+            --border-glow: rgba(56, 189, 248, 0.15);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-cyan: #38bdf8;
+            --accent-cyan-glow: rgba(56, 189, 248, 0.25);
+            --accent-green: #34d399;
+            --accent-green-glow: rgba(52, 211, 153, 0.25);
+            --accent-red: #f87171;
+            --accent-red-glow: rgba(248, 113, 113, 0.3);
+            --accent-amber: #fbbf24;
+            --accent-amber-glow: rgba(251, 191, 36, 0.25);
+            --gradient-danger: linear-gradient(135deg, #dc2626, #ef4444);
+            --gradient-safe: linear-gradient(135deg, #059669, #34d399);
+            --gradient-accent: linear-gradient(135deg, #0ea5e9, #38bdf8);
+            --shadow-lg: 0 20px 40px rgba(0,0,0,0.4);
+            --shadow-glow-cyan: 0 0 20px rgba(56, 189, 248, 0.15);
+            --shadow-glow-red: 0 0 30px rgba(248, 113, 113, 0.2);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --radius-xs: 6px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ─── Ambient Background ─────────────────────────────── */
+        .ambient-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .ambient-bg::before {
+            content: '';
+            position: absolute;
+            top: -30%; left: -20%;
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.06) 0%, transparent 70%);
+            animation: ambientFloat 20s ease-in-out infinite;
+        }
+        .ambient-bg::after {
+            content: '';
+            position: absolute;
+            bottom: -20%; right: -10%;
+            width: 500px; height: 500px;
+            background: radial-gradient(circle, rgba(52, 211, 153, 0.04) 0%, transparent 70%);
+            animation: ambientFloat 25s ease-in-out infinite reverse;
+        }
+        @keyframes ambientFloat {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(50px, -30px) scale(1.1); }
+            66% { transform: translate(-30px, 40px) scale(0.95); }
+        }
+
+        /* ─── Header / Nav ────────────────────────────────────── */
+        .topbar {
+            position: sticky; top: 0; z-index: 100;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            background: rgba(10, 14, 23, 0.85);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 2rem;
+            height: 64px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .topbar-brand {
+            display: flex; align-items: center; gap: 12px;
+        }
+        .brand-icon {
+            width: 40px; height: 40px;
+            background: var(--gradient-accent);
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; color: white;
+            box-shadow: var(--shadow-glow-cyan);
+        }
+        .brand-name {
+            font-size: 1.25rem; font-weight: 700;
+            background: linear-gradient(135deg, #f1f5f9, #94a3b8);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+        .brand-tag {
+            font-size: 0.65rem; font-weight: 500;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-top: 2px;
+        }
+        .topbar-right {
+            display: flex; align-items: center; gap: 1.5rem;
+        }
+        .connection-badge {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.78rem; font-weight: 500;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            transition: all 0.3s ease;
+        }
+        .connection-badge.connected {
+            border-color: rgba(52, 211, 153, 0.3);
+            background: rgba(52, 211, 153, 0.08);
+            color: var(--accent-green);
+        }
+        .connection-badge.disconnected {
+            border-color: rgba(248, 113, 113, 0.3);
+            background: rgba(248, 113, 113, 0.08);
+            color: var(--accent-red);
+        }
+        .connection-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            transition: all 0.3s ease;
+        }
+        .connection-badge.connected .connection-dot {
+            background: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green-glow);
+        }
+        .time-display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        /* ─── Main Layout ─────────────────────────────────────── */
+        .app-container {
+            position: relative; z-index: 1;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 1.5rem 2rem 2rem;
+        }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 1.5rem;
+        }
+
+        /* ─── Cards ───────────────────────────────────────────── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            border-color: var(--border-glow);
+        }
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .card-header h2 {
+            font-size: 0.9rem; font-weight: 600;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .card-header h2 i {
+            color: var(--accent-cyan);
+            font-size: 0.85rem;
+        }
+        .card-body { padding: 1.5rem; }
+
+        /* ─── Video Feed ──────────────────────────────────────── */
+        .video-section { position: relative; }
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/10;
+            background: #000;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+        #videoElement {
+            width: 100%; height: 100%;
+            object-fit: cover; display: block;
+        }
+        .video-placeholder {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 1rem;
+            color: var(--text-muted);
+            background: linear-gradient(180deg, rgba(10,14,23,0.3) 0%, rgba(10,14,23,0.8) 100%);
+        }
+        .video-placeholder i {
+            font-size: 3rem;
+            opacity: 0.3;
+        }
+        .video-placeholder span {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .video-placeholder.hidden { display: none; }
+
+        /* Video Overlay for Alert */
+        .drowsy-overlay {
+            position: absolute; inset: 0;
+            background: rgba(220, 38, 38, 0.75);
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.4s ease;
+            z-index: 20;
+            backdrop-filter: blur(4px);
+        }
+        .drowsy-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .alert-content {
+            text-align: center;
+            animation: alertPulse 0.8s ease-in-out infinite alternate;
+        }
+        .alert-content i {
+            font-size: 3rem;
+            color: #fbbf24;
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+        .alert-content .alert-title {
+            font-size: 2rem; font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .alert-content .alert-subtitle {
+            font-size: 1rem;
+            color: rgba(255,255,255,0.85);
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+        @keyframes alertPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.03); }
+        }
+
+        /* Video HUD overlay */
+        .video-hud {
+            position: absolute; top: 1rem; left: 1rem; right: 1rem;
+            display: flex; justify-content: space-between;
+            z-index: 10; pointer-events: none;
+        }
+        .hud-badge {
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            backdrop-filter: blur(10px);
+        }
+        .hud-badge.safe {
+            background: rgba(52, 211, 153, 0.2);
+            color: var(--accent-green);
+            border: 1px solid rgba(52, 211, 153, 0.3);
+        }
+        .hud-badge.danger {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--accent-red);
+            border: 1px solid rgba(248, 113, 113, 0.3);
+            animation: hudFlash 1s ease-in-out infinite;
+        }
+        .hud-badge.idle {
+            background: rgba(100, 116, 139, 0.2);
+            color: var(--text-muted);
+            border: 1px solid rgba(100, 116, 139, 0.2);
+        }
+        @keyframes hudFlash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .hud-rec {
+            display: flex; align-items: center; gap: 6px;
+        }
+        .rec-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            animation: recBlink 1.2s ease-in-out infinite;
+        }
+        .rec-dot.inactive { background: var(--text-muted); animation: none; }
+        @keyframes recBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        /* ─── Controls Bar ────────────────────────────────────── */
+        .controls-bar {
+            display: flex; gap: 0.75rem;
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .btn {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.82rem; font-weight: 600;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn::after {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 100%);
+            pointer-events: none;
+        }
+        .btn-start {
+            background: var(--gradient-accent);
+            color: white;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.25);
+        }
+        .btn-start:hover:not(:disabled) {
+            box-shadow: 0 6px 25px rgba(56, 189, 248, 0.35);
+            transform: translateY(-1px);
+        }
+        .btn-calibrate {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-calibrate:hover:not(:disabled) {
+            background: var(--bg-card-hover);
+            border-color: var(--border-glow);
+        }
+        .btn-stop {
+            background: rgba(248, 113, 113, 0.1);
+            color: var(--accent-red);
+            border: 1px solid rgba(248, 113, 113, 0.2);
+        }
+        .btn-stop:hover:not(:disabled) {
+            background: rgba(248, 113, 113, 0.15);
+            border-color: rgba(248, 113, 113, 0.35);
+        }
+        .btn:disabled {
+            opacity: 0.4; cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* ─── Detection Status Grid ──────────────────────────── */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.75rem;
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .status-tile {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 0.85rem;
+            transition: all 0.3s ease;
+        }
+        .status-tile .tile-label {
+            font-size: 0.65rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 6px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .status-tile .tile-value {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .status-dot.ok { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green-glow); }
+        .status-dot.warn { background: var(--accent-red); box-shadow: 0 0 6px var(--accent-red-glow); }
+        .status-dot.off { background: var(--text-muted); }
+        .tile-value.mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+        }
+
+        /* Calibration progress */
+        .calibration-bar {
+            display: none;
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .calibration-bar.visible { display: block; }
+        .cal-header {
+            display: flex; justify-content: space-between;
+            font-size: 0.78rem; margin-bottom: 8px;
+        }
+        .cal-header span:first-child { color: var(--accent-amber); font-weight: 600; }
+        .cal-header span:last-child { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+        .progress-track {
+            width: 100%; height: 6px;
+            background: var(--bg-secondary);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--gradient-accent);
+            border-radius: 999px;
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+
+        /* ─── Right Sidebar ───────────────────────────────────── */
+        .sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        /* EAR Gauge */
+        .ear-gauge-container { text-align: center; padding: 0.5rem 0 0.25rem; }
+        .gauge-svg { width: 180px; height: 110px; }
+        .gauge-bg { fill: none; stroke: var(--bg-secondary); stroke-width: 10; stroke-linecap: round; }
+        .gauge-fill {
+            fill: none; stroke: var(--accent-cyan); stroke-width: 10;
+            stroke-linecap: round;
+            stroke-dasharray: 188.5;
+            stroke-dashoffset: 188.5;
+            transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+        }
+        .gauge-fill.warn { stroke: var(--accent-red); }
+        .gauge-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem; font-weight: 700;
+            fill: var(--text-primary);
+        }
+        .gauge-label {
+            font-size: 0.65rem; font-weight: 600;
+            fill: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        .gauge-range {
+            display: flex; justify-content: space-between;
+            font-size: 0.65rem; color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            padding: 0 1rem;
+            margin-top: -4px;
+        }
+
+        /* Control Rows */
+        .control-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 1rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .control-item:last-child { border-bottom: none; }
+        .control-label h3 {
+            font-size: 0.82rem; font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .control-label p {
+            font-size: 0.7rem; color: var(--text-muted);
+        }
+
+        /* Custom Toggle */
+        .toggle {
+            position: relative;
+            width: 48px; height: 26px;
+            cursor: pointer;
+        }
+        .toggle input { display: none; }
+        .toggle-track {
+            position: absolute; inset: 0;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            transition: all 0.3s ease;
+        }
+        .toggle-thumb {
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 20px; height: 20px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+        .toggle input:checked ~ .toggle-track {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+        .toggle input:checked ~ .toggle-thumb {
+            left: 25px;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 8px var(--accent-cyan-glow);
+        }
+
+        /* Threshold slider */
+        .slider-container { margin-top: 0.5rem; }
+        .slider-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 8px;
+        }
+        .slider-header label {
+            font-size: 0.78rem; font-weight: 600;
+        }
+        .slider-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            background: var(--bg-secondary);
+            padding: 3px 10px;
+            border-radius: var(--radius-xs);
+            border: 1px solid var(--border-color);
+            color: var(--accent-cyan);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%; height: 6px;
+            background: var(--bg-secondary);
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px; height: 18px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+            box-shadow: 0 0 8px var(--accent-cyan-glow);
+            border: 2px solid var(--bg-primary);
+        }
+
+        /* ─── Stats Row ───────────────────────────────────────── */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 1.25rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .stat-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-2px);
+        }
+        .stat-icon {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+        }
+        .stat-icon.cyan { background: rgba(56, 189, 248, 0.1); color: var(--accent-cyan); }
+        .stat-icon.green { background: rgba(52, 211, 153, 0.1); color: var(--accent-green); }
+        .stat-icon.amber { background: rgba(251, 191, 36, 0.1); color: var(--accent-amber); }
+        .stat-icon.red { background: rgba(248, 113, 113, 0.1); color: var(--accent-red); }
+        .stat-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.5rem; font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .stat-label {
+            font-size: 0.7rem; color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        /* ─── Toast Notification ──────────────────────────────── */
+        .toast {
+            position: fixed; top: 80px; right: 2rem;
+            padding: 0.85rem 1.25rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem; font-weight: 500;
+            z-index: 200;
+            display: flex; align-items: center; gap: 10px;
+            transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: var(--shadow-lg);
+            max-width: 400px;
+            backdrop-filter: blur(10px);
+        }
+        .toast.show { transform: translateX(0); }
+        .toast.success {
+            background: rgba(52, 211, 153, 0.12);
+            border: 1px solid rgba(52, 211, 153, 0.25);
+            color: var(--accent-green);
+        }
+        .toast.error {
+            background: rgba(248, 113, 113, 0.12);
+            border: 1px solid rgba(248, 113, 113, 0.25);
+            color: var(--accent-red);
+        }
+        .toast.info {
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            color: var(--accent-cyan);
+        }
+        .toast.warning {
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.25);
+            color: var(--accent-amber);
+        }
+
+        /* ─── Footer ──────────────────────────────────────────── */
+        .app-footer {
+            text-align: center;
+            padding: 2rem; margin-top: 1rem;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .app-footer a { color: var(--accent-cyan); text-decoration: none; }
+
+        /* ─── Responsive ──────────────────────────────────────── */
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            .stats-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .status-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .app-container { padding: 1rem; }
+        }
+        @media (max-width: 640px) {
+            .topbar { padding: 0 1rem; }
+            .controls-bar { flex-direction: column; }
+            .stats-row { grid-template-columns: 1fr 1fr; }
+        }
+
+        /* ─── Animations ──────────────────────────────────────── */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+        .delay-1 { animation-delay: 0.1s; opacity: 0; }
+        .delay-2 { animation-delay: 0.2s; opacity: 0; }
+        .delay-3 { animation-delay: 0.3s; opacity: 0; }
+        .delay-4 { animation-delay: 0.4s; opacity: 0; }
+    </style>
+</head>
+<body>
+    <div class="ambient-bg"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <i id="toastIcon" class="fas fa-info-circle"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- ─── Top Bar ───────────────────────────────────────────── -->
+    <nav class="topbar">
+        <div class="topbar-brand">
+            <div class="brand-icon"><i class="fas fa-car"></i></div>
+            <div>
+                <div class="brand-name">DriveSafe</div>
+                <div class="brand-tag">AI Drowsiness Detection</div>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <div class="time-display" id="clockDisplay">--:--:--</div>
+            <div class="connection-badge disconnected" id="connectionBadge">
+                <span class="connection-dot"></span>
+                <span id="connectionText">Disconnected</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ─── Main Content ──────────────────────────────────────── -->
+    <div class="app-container">
+        <div class="main-grid">
+            <!-- LEFT: Video + Controls -->
+            <div class="animate-in delay-1">
+                <div class="card video-section">
+                    <!-- Video Card Header -->
+                    <div class="card-header">
+                        <h2><i class="fas fa-video"></i> Live Camera Feed</h2>
+                        <div class="hud-rec" id="recIndicator">
+                            <span class="rec-dot inactive" id="recDot"></span>
+                            <span style="font-size:0.72rem; font-weight:600; color:var(--text-muted)" id="recText">IDLE</span>
+                        </div>
+                    </div>
+
+                    <!-- Video Area -->
+                    <div style="padding: 1rem 1.5rem 0;">
+                        <div class="video-wrapper">
+                            <video id="videoElement" autoplay muted playsinline></video>
+                            <div class="video-placeholder" id="videoPlaceholder">
+                                <i class="fas fa-video-slash"></i>
+                                <span>Click "Start Monitoring" to activate camera</span>
+                            </div>
+                            <!-- HUD on video -->
+                            <div class="video-hud" id="videoHud" style="display:none;">
+                                <div class="hud-badge idle" id="statusBadge">
+                                    <i class="fas fa-shield-alt" style="margin-right:4px;"></i>
+                                    <span id="statusBadgeText">MONITORING</span>
+                                </div>
+                                <div class="hud-badge idle" id="earBadge">
+                                    EAR: <span id="earHudValue">---</span>
+                                </div>
+                            </div>
+                            <!-- Drowsy Alert Overlay -->
+                            <div class="drowsy-overlay" id="drowsyOverlay">
+                                <div class="alert-content">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <div class="alert-title">Drowsy Alert!</div>
+                                    <div class="alert-subtitle">Wake up! Pull over safely.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detection Status Tiles -->
+                    <div class="status-grid">
+                        <div class="status-tile" id="faceTile">
+                            <div class="tile-label"><i class="fas fa-user"></i> Face</div>
+                            <div class="tile-value">
+                                <span class="status-dot off" id="faceDot"></span>
+                                <span id="faceStatus">—</span>
+                            </div>
+                        </div>
+                        <div class="status-tile" id="eyesTile">
+                            <div class="tile-label"><i class="fas fa-eye"></i> Eyes</div>
+                            <div class="tile-value">
+                                <span class="status-dot off" id="eyesDot"></span>
+                                <span id="eyeStatus">—</span>
+                            </div>
+                        </div>
+                        <div class="status-tile" id="mouthTile">
+                            <div class="tile-label"><i class="fas fa-mouth-open"></i> Mouth</div>
+                            <div class="tile-value">
+                                <span class="status-dot off" id="mouthDot"></span>
+                                <span id="yawnStatus">—</span>
+                            </div>
+                        </div>
+                        <div class="status-tile">
+                            <div class="tile-label"><i class="fas fa-tachometer-alt"></i> EAR</div>
+                            <div class="tile-value mono" id="earValue">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Calibration Progress -->
+                    <div class="calibration-bar" id="calibrationBar">
+                        <div class="cal-header">
+                            <span><i class="fas fa-crosshairs"></i> Calibrating — Keep eyes open</span>
+                            <span id="calTime">5s</span>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill" id="calProgress"></div>
+                        </div>
+                    </div>
+
+                    <!-- Control Buttons -->
+                    <div class="controls-bar">
+                        <button class="btn btn-start" id="startBtn">
+                            <i class="fas fa-play"></i> Start Monitoring
+                        </button>
+                        <button class="btn btn-calibrate" id="calibrateBtn">
+                            <i class="fas fa-crosshairs"></i> Calibrate
+                        </button>
+                        <button class="btn btn-stop" id="stopBtn" disabled>
+                            <i class="fas fa-stop"></i> Stop
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: Sidebar -->
+            <div class="sidebar">
+                <!-- EAR Gauge -->
+                <div class="card animate-in delay-2">
+                    <div class="card-header">
+                        <h2><i class="fas fa-gauge-high"></i> Eye Aspect Ratio</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="ear-gauge-container">
+                            <svg class="gauge-svg" viewBox="0 0 140 85">
+                                <path class="gauge-bg" d="M 15 75 A 55 55 0 0 1 125 75" />
+                                <path class="gauge-fill" id="gaugeFill" d="M 15 75 A 55 55 0 0 1 125 75" />
+                                <text class="gauge-value" id="gaugeValue" x="70" y="65" text-anchor="middle">0.00</text>
+                                <text class="gauge-label" x="70" y="80" text-anchor="middle">EAR</text>
+                            </svg>
+                            <div class="gauge-range">
+                                <span>0.00</span>
+                                <span>0.50</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Controls -->
+                <div class="card animate-in delay-3">
+                    <div class="card-header">
+                        <h2><i class="fas fa-sliders-h"></i> System Controls</h2>
+                    </div>
+                    <div class="card-body">
+                        <!-- Eye Threshold Slider -->
+                        <div class="slider-container">
+                            <div class="slider-header">
+                                <label>Eye Threshold</label>
+                                <span class="slider-value" id="thresholdDisplay">0.250</span>
+                            </div>
+                            <input type="range" min="0.15" max="0.35" step="0.005" value="0.25" id="thresholdSlider">
+                        </div>
+
+                        <!-- Sensitivity Slider -->
+                        <div class="slider-container" style="margin-top: 1.25rem;">
+                            <div class="slider-header">
+                                <label>Alert Sensitivity</label>
+                                <span class="slider-value" id="sensitivityDisplay">Medium</span>
+                            </div>
+                            <input type="range" min="1" max="5" step="1" value="3" id="sensitivitySlider">
+                        </div>
+
+                        <!-- Toggles -->
+                        <div class="control-item" style="margin-top: 0.75rem;">
+                            <div class="control-label">
+                                <h3><i class="fas fa-volume-high" style="margin-right:6px; color:var(--accent-cyan);"></i>Sound Alerts</h3>
+                                <p>Play alarm on drowsiness</p>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="soundToggle" checked>
+                                <span class="toggle-track"></span>
+                                <span class="toggle-thumb"></span>
+                            </label>
+                        </div>
+                        <div class="control-item">
+                            <div class="control-label">
+                                <h3><i class="fas fa-moon" style="margin-right:6px; color:var(--accent-amber);"></i>Night Mode</h3>
+                                <p>Enhance low-light detection</p>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="nightModeToggle">
+                                <span class="toggle-track"></span>
+                                <span class="toggle-thumb"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-row animate-in delay-4">
+            <div class="stat-card">
+                <div class="stat-icon red"><i class="fas fa-bell"></i></div>
+                <div class="stat-number" id="alertCount">0</div>
+                <div class="stat-label">Total Alerts</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon cyan"><i class="fas fa-clock"></i></div>
+                <div class="stat-number" id="monitorTime">00:00</div>
+                <div class="stat-label">Session Time</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green"><i class="fas fa-chart-line"></i></div>
+                <div class="stat-number" id="avgEAR">0.00</div>
+                <div class="stat-label">Average EAR</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon amber"><i class="fas fa-face-smile"></i></div>
+                <div class="stat-number" id="faceConfidence">—</div>
+                <div class="stat-label">Face Detected</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <p>DriveSafe — AI-Powered Driver Drowsiness Detection System &copy; 2025</p>
+        <p style="margin-top:4px;">Stay alert. Drive safe. Save lives.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
